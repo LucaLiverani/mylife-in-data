@@ -56,11 +56,13 @@ services:
       SPOTIFY_CLIENT_ID: ${SPOTIFY_CLIENT_ID}
       SPOTIFY_CLIENT_SECRET: ${SPOTIFY_CLIENT_SECRET}
       SPOTIFY_REDIRECT_URI: ${SPOTIFY_REDIRECT_URI}
+      SPOTIFY_TOKEN_AGE_ALERT_DAYS: ${SPOTIFY_TOKEN_AGE_ALERT_DAYS:-165}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET}
       GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI}
       GOOGLE_ACCOUNT_EMAIL: ${GOOGLE_ACCOUNT_EMAIL}
       GOOGLE_TOKEN_AGE_ALERT_DAYS: ${GOOGLE_TOKEN_AGE_ALERT_DAYS:-90}
+      GOOGLE_PORTABILITY_TOKEN_ALERT_DAYS: ${GOOGLE_PORTABILITY_TOKEN_ALERT_DAYS:-165}
       GOOGLE_MAPS_API_KEY: ${GOOGLE_MAPS_API_KEY}
       GEOCODER_PROVIDER: ${GEOCODER_PROVIDER:-geoapify}
       GEOAPIFY_API_KEY: ${GEOAPIFY_API_KEY}
@@ -88,13 +90,11 @@ services:
       - ./dagster.yaml:/opt/dagster/dagster_home/dagster.yaml:ro
       - ./workspace.yaml:/opt/dagster/workspace.yaml:ro
       - ../../..:/opt/dagster/repo:ro
-      # Only the Spotify token file, RW: spotipy writes the refreshed access token
-      # back. Read-only, the cached token stays expired and every call re-hits
-      # accounts.spotify.com. The file must exist on the host (authenticate_local.py)
-      # or Docker creates a directory in its place.
-      # ponytail: spotipy's in-place write isn't atomic; a concurrent reader can rarely
-      # see a torn file and fail one run (retried). Atomic cache handler if that bites.
-      - ../../../tokens/.spotify_cache:/opt/dagster/tokens/.spotify_cache
+      # Mount the tokens/ directory RW (not the single .spotify_cache file):
+      # spotipy writes refreshed access tokens back, spotify_token_health writes
+      # .spotify_token_meta.json alongside it, and directory mounts avoid inode
+      # detachment when authenticate_local.py replaces .spotify_cache on the host.
+      - ../../../tokens:/opt/dagster/tokens
       # dbt needs to write target/ and logs/ inside the project; RW required.
       - ../../../transformations:/opt/dagster/transformations
     ports:
@@ -121,7 +121,7 @@ services:
       - ./dagster.yaml:/opt/dagster/dagster_home/dagster.yaml:ro
       - ./workspace.yaml:/opt/dagster/workspace.yaml:ro
       - ../../..:/opt/dagster/repo:ro
-      - ../../../tokens/.spotify_cache:/opt/dagster/tokens/.spotify_cache
+      - ../../../tokens:/opt/dagster/tokens
       # dbt needs to write target/ and logs/ inside the project; RW required.
       - ../../../transformations:/opt/dagster/transformations
     depends_on:
@@ -143,7 +143,7 @@ services:
       - producer
     volumes:
       - ../../..:/opt/dagster/repo:ro
-      - ../../../tokens/.spotify_cache:/opt/dagster/tokens/.spotify_cache
+      - ../../../tokens:/opt/dagster/tokens
     networks:
       - data-platform-network
     restart: unless-stopped

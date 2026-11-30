@@ -18,6 +18,12 @@ route:
       receiver: email-events
       group_by: ['alertname', 'dagster_job']
       repeat_interval: 1h   # distinct failures of the same job still email
+    # Proactive OAuth pre-expiry reminders: posted daily with a 26h endsAt
+    # until rotated; email every 48h while expiring and skip resolved-noise.
+    - matchers: ['alertname="OAuthTokenExpiring"']
+      receiver: email-events
+      group_by: ['alertname', 'provider']
+      repeat_interval: 48h
     - matchers: ['severity="warning"']
       repeat_interval: 48h
 

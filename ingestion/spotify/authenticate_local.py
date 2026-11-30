@@ -90,6 +90,9 @@ def authenticate():
     try:
         user = sp.current_user()
         if user:
+            from ingestion.spotify.token_meta import record_spotify_token_issued
+
+            record_spotify_token_issued(cache_path)
             log.info(f"\nAuthentication successful!")
             log.info(f"Logged in as: {user['display_name']} ({user['id']})")
             log.info(f"\nToken cache created at: {cache_path}")
