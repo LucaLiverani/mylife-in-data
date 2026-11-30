@@ -48,7 +48,7 @@ receivers:
 inhibit_rules:
   # Broker down → every stream-level symptom fires too; email the cause only.
   - source_matchers: ['alertname="TargetDown"', 'job="redpanda"']
-    target_matchers: ['alertname=~"SpotifyConsumer.*|SpotifyStreamSilent24h|SpotifyConsumerLag"']
+    target_matchers: ['alertname=~"SpotifyConsumer.*|SpotifyStreamSilent48h|SpotifyConsumerLag"']
   # ClickHouse down → its consumer group naturally disappears.
   - source_matchers: ['alertname="TargetDown"', 'job="clickhouse"']
     target_matchers: ['alertname=~"SpotifyConsumerGone|SpotifyConsumerGroupMissing|SpotifyConsumerLag"']

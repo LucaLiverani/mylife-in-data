@@ -411,7 +411,7 @@ Dagster run_failure_alert_sensor ───────────────�
 | Signal | Source | Alerts |
 |---|---|---|
 | Producer heartbeat | `producer_current.py` metrics on `:9110` (last successful poll, publishes by outcome, publish failures) | `SpotifyProducerSilent`, `SpotifyProducerCrashLooping`, `SpotifyProducerPublishFailures`, `SpotifyStreamSchemaRejects` |
-| Consumer group `clickhouse_spotify_current` | Redpanda `/public_metrics` | `SpotifyConsumerGone`, `SpotifyConsumerGroupMissing`, `SpotifyConsumerLag`, `SpotifyStreamSilent24h` |
+| Consumer group `clickhouse_spotify_current` | Redpanda `/public_metrics` | `SpotifyConsumerGone`, `SpotifyConsumerGroupMissing`, `SpotifyConsumerLag`, `SpotifyStreamSilent48h` |
 | Kafka-engine skips | ClickHouse `/metrics` on `:9363` | `ClickHouseKafkaSkippedMessages` |
 | Every scrape target | Prometheus `up` | `TargetDown` |
 | dagster-daemon / webserver | cAdvisor `container_last_seen` | `DagsterDaemonDown`, `DagsterWebserverDown` |

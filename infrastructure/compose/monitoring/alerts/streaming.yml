@@ -78,17 +78,17 @@ groups:
           description: "At this volume any sustained lag means the consumer is stalled, not slow."
 
       # The literal "no messages for N minutes" alert is a false positive
-      # every night, so the honest version is a full day of silence: the
-      # producer is healthy and polling, yet nothing got produced for 24h.
-      - alert: SpotifyStreamSilent24h
+      # every night, so the honest version is two full days of silence: the
+      # producer is healthy and polling, yet nothing got produced for 48h.
+      - alert: SpotifyStreamSilent48h
         expr: >
-          sum(increase(redpanda_kafka_max_offset{redpanda_topic="spotify.player.current"}[24h])) == 0
+          sum(increase(redpanda_kafka_max_offset{redpanda_topic="spotify.player.current"}[48h])) == 0
         for: 1h
         labels:
           severity: warning
         annotations:
-          summary: "No events on spotify.player.current for 24h"
-          description: "Either genuinely no listening for a day, or the chain is broken somewhere the other alerts don't see."
+          summary: "No events on spotify.player.current for 48h"
+          description: "Either genuinely no listening for two days, or the chain is broken somewhere the other alerts don't see."
 
       # kafka_skip_broken_messages=1 is the last-resort guard for messages
       # that bypass the producer-side contract; it must stay silent in
