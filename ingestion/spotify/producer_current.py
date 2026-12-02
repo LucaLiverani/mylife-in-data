@@ -73,6 +73,9 @@ SCOPES = (
 )
 DEFAULT_CACHE_PATH = "/opt/dagster/tokens/.spotify_cache"
 POLL_INTERVAL_SECONDS = 5
+# Require two consecutive empty polls (~10s) before synthesizing an idle stop,
+# so a single transient 204 between tracks never flickers to paused.
+IDLE_POLLS_BEFORE_STOP = 2
 METRICS_PORT = int(os.environ.get("PRODUCER_METRICS_PORT", "9110"))
 
 # Heartbeat for the monitoring stack (this container is not a Dagster run, so
@@ -169,14 +172,30 @@ def _normalize_event(track: dict[str, Any]) -> dict[str, Any] | None:
 
 
 def _events_differ(prev: dict[str, Any] | None, new: dict[str, Any]) -> bool:
-    """Emit only on real state transitions: track change OR is_playing flip."""
+    """Emit on real state transitions: track change, is_playing flip, or same-track loop restart."""
     if prev is None:
         return True
     if prev.get("track_id") != new.get("track_id"):
         return True
     if prev.get("is_playing") != new.get("is_playing"):
         return True
+    # Repeat-one loop: same track still playing, progress jumped backwards significantly.
+    if (
+        prev.get("is_playing")
+        and new.get("is_playing")
+        and int(new.get("progress_ms") or 0) + 10_000 < int(prev.get("progress_ms") or 0)
+    ):
+        return True
     return False
+
+
+def _stopped_event(prev: dict[str, Any]) -> dict[str, Any]:
+    """Synthesize a schema-valid is_playing=False transition when Spotify goes idle (204)."""
+    return {
+        **prev,
+        "captured_at": datetime.now(tz=timezone.utc),
+        "is_playing": False,
+    }
 
 
 def load_schema() -> dict[str, Any]:
@@ -245,6 +264,33 @@ def main() -> int:
     log.info("Metrics on :%s/metrics", METRICS_PORT)
     log.info("Producer started — polling %s every %ss → topic %s", "currently-playing", POLL_INTERVAL_SECONDS, TOPIC)
     prev: dict[str, Any] | None = None
+    empty_polls = 0
+
+    def _publish(candidate: dict[str, Any]) -> bool:
+        wire, errors = serialize_event(validator, candidate)
+        try:
+            if errors:
+                log.error(
+                    "Contract violation — routing to %s (track_id=%s): %s",
+                    DLQ_TOPIC, candidate.get("track_id"), "; ".join(errors),
+                )
+                producer.send(DLQ_TOPIC, value=dlq_envelope(wire, errors))
+            else:
+                producer.send(TOPIC, value=candidate, key=candidate.get("track_id") or None)
+            producer.flush(timeout=5)
+            EVENTS_PUBLISHED.labels(outcome="dlq" if errors else "ok").inc()
+            if not errors:
+                log.info(
+                    "→ %s — %s (playing=%s)",
+                    candidate.get("track_name"),
+                    ", ".join(candidate.get("artists_names") or []),
+                    candidate.get("is_playing"),
+                )
+            return True
+        except Exception:
+            PUBLISH_FAILURES.inc()
+            log.exception("Kafka publish failed")
+            return False
 
     while _running:
         try:
@@ -281,32 +327,17 @@ def main() -> int:
         POLLS.inc()
         LAST_OK_POLL.set_to_current_time()
 
-        if event is not None and _events_differ(prev, event):
-            wire, errors = serialize_event(validator, event)
-            try:
-                if errors:
-                    log.error(
-                        "Contract violation — routing to %s (track_id=%s): %s",
-                        DLQ_TOPIC, event.get("track_id"), "; ".join(errors),
-                    )
-                    producer.send(DLQ_TOPIC, value=dlq_envelope(wire, errors))
-                else:
-                    producer.send(TOPIC, value=event, key=event.get("track_id") or None)
-                producer.flush(timeout=5)
-                EVENTS_PUBLISHED.labels(outcome="dlq" if errors else "ok").inc()
-                if not errors:
-                    log.info(
-                        "→ %s — %s (playing=%s)",
-                        event.get("track_name"),
-                        ", ".join(event.get("artists_names") or []),
-                        event.get("is_playing"),
-                    )
-                # Either way this transition is handled — advancing prev keeps
-                # a bad state from re-rejecting on every poll.
+        if event is not None:
+            empty_polls = 0
+            if _events_differ(prev, event) and _publish(event):
+                # Advance prev even on DLQ reject so a bad state doesn't re-reject every poll.
                 prev = event
-            except Exception:
-                PUBLISH_FAILURES.inc()
-                log.exception("Kafka publish failed")
+        else:
+            empty_polls += 1
+            if prev is not None and prev.get("is_playing") and empty_polls >= IDLE_POLLS_BEFORE_STOP:
+                stop_event = _stopped_event(prev)
+                if _publish(stop_event):
+                    prev = stop_event
         time.sleep(POLL_INTERVAL_SECONDS)
 
     log.info("Flushing producer and exiting…")

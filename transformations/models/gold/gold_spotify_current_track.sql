@@ -24,7 +24,17 @@ SELECT
     concat('spotify:artist:', artists_ids[1])          AS artist_uri,
     artists_ids,
     artists_names,
-    is_playing,
+    -- Guard against stale is_playing=true rows when playback stopped abruptly or
+    -- the producer went offline before emitting a pause transition: a track
+    -- cannot still be playing once its remaining duration + 2m grace has elapsed.
+    is_playing AND (
+        now64(3) <= captured_at + toIntervalSecond(
+            greatest(
+                if(track_duration_ms > 0, intDiv(greatest(toInt64(track_duration_ms) - toInt64(progress_ms), 0), 1000), 600),
+                60
+            ) + 120
+        )
+    )                                                  AS is_playing,
     progress_ms,
     track_duration_ms,
     device_id,
