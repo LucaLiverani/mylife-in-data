@@ -16,7 +16,7 @@ export function FadeIn({
   className = '',
 }: FadeInProps) {
   const ref = useRef(null);
-  const isInView = useInView(ref, { once: true, margin: '-50px' });
+  const isInView = useInView(ref, { once: true, margin: '0px' });
   const reducedMotion = usePrefersReducedMotion();
 
   if (reducedMotion) {
@@ -24,10 +24,10 @@ export function FadeIn({
   }
 
   const directions = {
-    up: { y: 30, x: 0 },
-    down: { y: -30, x: 0 },
-    left: { y: 0, x: 30 },
-    right: { y: 0, x: -30 },
+    up: { y: 12, x: 0 },
+    down: { y: -12, x: 0 },
+    left: { y: 0, x: 12 },
+    right: { y: 0, x: -12 },
   };
 
   return (
@@ -35,7 +35,7 @@ export function FadeIn({
       ref={ref}
       initial={{ opacity: 0, ...directions[direction] }}
       animate={isInView ? { opacity: 1, x: 0, y: 0 } : {}}
-      transition={{ duration: 0.5, delay, ease: [0.22, 1, 0.36, 1] }}
+      transition={{ duration: 0.22, delay: Math.min(delay * 0.4, 0.12), ease: [0.22, 1, 0.36, 1] }}
       className={className}
     >
       {children}

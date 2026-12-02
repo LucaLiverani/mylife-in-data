@@ -81,14 +81,15 @@ function isToday(iso: string | undefined | null): boolean {
 }
 
 export default function Home() {
-  const [loading, setLoading] = useState(true);
-  const [overviewData, setOverviewData] = useState<OverviewData | null>(null);
-  const [travelData, setTravelData] = useState<TravelData | null>(null);
-  const [recentEvents, setRecentEvents] = useState<RecentEvents | null>(null);
-  const [calendarSummary, setCalendarSummary] = useState<CalendarSummary | null>(null);
+  const [overviewData, setOverviewData] = useState<OverviewData | null>(() => overviewAPI.peekStats<OverviewData>());
+  const [travelData, setTravelData] = useState<TravelData | null>(() => travelAPI.peekData<TravelData>());
+  const [recentEvents, setRecentEvents] = useState<RecentEvents | null>(() => homeAPI.peekRecentEvents<RecentEvents>());
+  const [calendarSummary, setCalendarSummary] = useState<CalendarSummary | null>(() => calendarAPI.peekData<CalendarSummary>());
+  const [loading, setLoading] = useState(() => !overviewAPI.peekStats() && !homeAPI.peekRecentEvents());
   const spotifyLive = useLiveSpotify();
 
   useEffect(() => {
+    let active = true;
     const fetchData = async () => {
       try {
         const [overview, travel, events, calendar] = await Promise.all([
@@ -97,6 +98,7 @@ export default function Home() {
           homeAPI.getRecentEvents(),
           calendarAPI.getData().catch(() => null),
         ]);
+        if (!active) return;
         setOverviewData(overview as OverviewData);
         setTravelData(travel as TravelData);
         setRecentEvents(events as RecentEvents);
@@ -104,10 +106,11 @@ export default function Home() {
       } catch (error) {
         console.error('Error fetching data:', error);
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     };
     fetchData();
+    return () => { active = false; };
   }, []);
 
   if (loading) {

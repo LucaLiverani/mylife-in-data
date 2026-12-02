@@ -59,26 +59,29 @@ interface YouTubeFullData {
 }
 
 export default function YouTubePage() {
-  const [data, setData] = useState<YouTubeFullData | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [data, setData] = useState<YouTubeFullData | null>(() => youtubeAPI.peekData<YouTubeFullData>());
+  const [loading, setLoading] = useState(() => !youtubeAPI.peekData());
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    let active = true;
     const fetchData = async () => {
       try {
-        setLoading(true);
+        if (!youtubeAPI.peekData()) setLoading(true);
         const result = await youtubeAPI.getData() as YouTubeFullData;
+        if (!active) return;
         setData(result);
         setError(null);
       } catch (err) {
         console.error('Failed to fetch YouTube data:', err);
-        setError('Failed to load YouTube data');
+        if (active) setError('Failed to load YouTube data');
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     };
 
     fetchData();
+    return () => { active = false; };
   }, []);
 
   if (loading) {

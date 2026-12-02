@@ -1,5 +1,14 @@
 import type { Env } from './types';
 
+export interface QueryOptions {
+  /**
+   * ClickHouse server-side query cache TTL in seconds.
+   * Default: 60s for read-only SELECT/WITH queries; pass 0 to bypass (e.g. live
+   * now-playing). Non-SELECT statements (INSERT, SYSTEM, etc.) always bypass.
+   */
+  cacheTtlSeconds?: number;
+}
+
 /**
  * Query ClickHouse using HTTP API
  * Cloudflare Workers don't support the official ClickHouse Node.js client,
@@ -7,7 +16,8 @@ import type { Env } from './types';
  */
 export async function queryClickHouse<T = any>(
   env: Env,
-  query: string
+  query: string,
+  options: QueryOptions = {}
 ): Promise<T[]> {
   const { CLICKHOUSE_HOST, CLICKHOUSE_USER, CLICKHOUSE_PASSWORD, CLICKHOUSE_DATABASE } = env;
 
@@ -18,6 +28,15 @@ export async function queryClickHouse<T = any>(
   const url = new URL(CLICKHOUSE_HOST);
   url.searchParams.set('database', CLICKHOUSE_DATABASE);
   url.searchParams.set('default_format', 'JSONEachRow');
+
+  const isReadQuery = /^\s*(SELECT|WITH)\b/i.test(query);
+  const cacheTtl = options.cacheTtlSeconds ?? 60;
+  if (isReadQuery && cacheTtl > 0) {
+    url.searchParams.set('use_query_cache', '1');
+    url.searchParams.set('query_cache_ttl', String(cacheTtl));
+    url.searchParams.set('query_cache_nondeterministic_function_handling', 'save');
+    url.searchParams.set('query_cache_share_between_users', '1');
+  }
 
   const headers: Record<string, string> = {
     'Authorization': `Basic ${auth}`,

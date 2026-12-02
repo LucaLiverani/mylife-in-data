@@ -40,15 +40,16 @@ const DEFAULT_REFRESH_MS = 15_000;
  * — keep call sites singular per page if you can.
  */
 export function useLiveTimeline(refreshMs: number = DEFAULT_REFRESH_MS): LiveTimelineState {
-  const [data, setData] = useState<NowTimeline | null>(null);
-  const [lastSync, setLastSync] = useState<Date | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [data, setData] = useState<NowTimeline | null>(() => nowAPI.peekTimeline<NowTimeline>());
+  const [lastSync, setLastSync] = useState<Date | null>(() => (nowAPI.peekTimeline() ? new Date() : null));
+  const [loading, setLoading] = useState(() => !nowAPI.peekTimeline());
   const [error, setError] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
 
   useEffect(() => {
     let active = true;
     let timeoutId: number | undefined;
+    let firstPoll = true;
 
     const poll = async () => {
       if (!active) return;
@@ -56,8 +57,10 @@ export function useLiveTimeline(refreshMs: number = DEFAULT_REFRESH_MS): LiveTim
         timeoutId = window.setTimeout(poll, refreshMs);
         return;
       }
+      const force = !firstPoll;
+      firstPoll = false;
       try {
-        const result = (await nowAPI.getTimeline()) as NowTimeline;
+        const result = (await nowAPI.getTimeline(force)) as NowTimeline;
         if (!active) return;
         setData(result);
         setError(null);

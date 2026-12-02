@@ -57,15 +57,17 @@ const statusClass = (s: string | undefined | null) =>
   STATUS_CLASS[(s as Status)] ?? STATUS_CLASS.stale;
 
 export default function SystemPage() {
-  const [data, setData] = useState<SystemHealth | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [data, setData] = useState<SystemHealth | null>(() => systemAPI.peekHealth<SystemHealth>());
+  const [loading, setLoading] = useState(() => !systemAPI.peekHealth());
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    let active = true;
     systemAPI.getHealth()
-      .then((d) => setData(d as SystemHealth))
-      .catch(() => setError('System endpoint unreachable.'))
-      .finally(() => setLoading(false));
+      .then((d) => { if (active) setData(d as SystemHealth); })
+      .catch(() => { if (active) setError('System endpoint unreachable.'); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
   }, []);
 
   if (loading) {

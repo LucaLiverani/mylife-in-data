@@ -3,14 +3,15 @@ import { lazy, Suspense } from 'react';
 import { RouteErrorBoundary } from '@/components/RouteErrorBoundary';
 import { Nav } from '@/components/Nav';
 import { Footer } from '@/components/Footer';
+import { routeLoaders } from '@/lib/prefetch';
 
-const Home    = lazy(() => import('./pages/Home'));
-const Spotify = lazy(() => import('./pages/Spotify'));
-const YouTube = lazy(() => import('./pages/YouTube'));
-const Google  = lazy(() => import('./pages/Google'));
-const Maps    = lazy(() => import('./pages/Maps'));
-const Now     = lazy(() => import('./pages/Now'));
-const System  = lazy(() => import('./pages/System'));
+const Home    = lazy(routeLoaders['/']);
+const Spotify = lazy(routeLoaders['/spotify']);
+const YouTube = lazy(routeLoaders['/youtube']);
+const Google  = lazy(routeLoaders['/google']);
+const Maps    = lazy(routeLoaders['/maps']);
+const Now     = lazy(routeLoaders['/now']);
+const System  = lazy(routeLoaders['/system']);
 
 function PageFallback() {
   return (

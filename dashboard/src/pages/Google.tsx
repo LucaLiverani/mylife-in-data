@@ -32,13 +32,15 @@ interface CalendarData {
 }
 
 export default function GooglePage() {
-  const [data, setData] = useState<CalendarData | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [data, setData] = useState<CalendarData | null>(() => calendarAPI.peekData<CalendarData>());
+  const [loading, setLoading] = useState(() => !calendarAPI.peekData());
 
   useEffect(() => {
+    let active = true;
     calendarAPI.getData()
-      .then((d) => setData(d as CalendarData))
-      .finally(() => setLoading(false));
+      .then((d) => { if (active) setData(d as CalendarData); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
   }, []);
 
   if (loading) {

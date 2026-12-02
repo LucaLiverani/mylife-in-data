@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { ChevronRight } from 'lucide-react';
 import { CHANNEL_CLASS, type Channel } from '@/lib/channels';
 import { formatKpi, type KpiKind } from '@/lib/format';
+import { prefetchRoute } from '@/lib/prefetch';
 import { cn } from '@/lib/utils';
 import { Sparkline } from './Sparkline';
 
@@ -73,6 +74,8 @@ export function ChannelStrip({
   return (
     <Link
       to={href}
+      onMouseEnter={() => prefetchRoute(href)}
+      onFocus={() => prefetchRoute(href)}
       aria-label={`${title} channel — ${primary}`}
       className={cn(
         'group flex h-full flex-col gap-4 rounded-md border border-signal-white/10 bg-rack-black/60 p-5',

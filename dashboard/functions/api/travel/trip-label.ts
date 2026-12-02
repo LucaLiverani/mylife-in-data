@@ -71,7 +71,9 @@ export async function onRequest(context: { env: Env; request: Request }): Promis
     `'${esc(editedDest)}', '${esc(editedType)}', '${esc(note)}')`;
 
   try {
-    await queryClickHouse(env, sql);
+    await queryClickHouse(env, sql, { cacheTtlSeconds: 0 });
+    // Clear ClickHouse's query cache so the next /api/travel/data reflects this edit immediately.
+    await queryClickHouse(env, 'SYSTEM DROP QUERY CACHE', { cacheTtlSeconds: 0 }).catch(() => {});
   } catch (err) {
     console.error('trip-label insert failed:', err);
     return Response.json({ ok: false, error: 'write failed' }, { status: 500 });

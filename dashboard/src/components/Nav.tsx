@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { NavLink, Link, useLocation } from 'react-router-dom';
 import { Menu, X, Github } from 'lucide-react';
 import { CHANNEL_CLASS, type Channel } from '@/lib/channels';
+import { prefetchRoute } from '@/lib/prefetch';
 import { REPO_URL } from '@/lib/site';
 import { cn } from '@/lib/utils';
 
@@ -50,6 +51,8 @@ export function Nav() {
       <div className="mx-auto flex h-14 max-w-7xl items-center gap-4 px-4 sm:px-6">
         <Link
           to="/"
+          onMouseEnter={() => prefetchRoute('/')}
+          onFocus={() => prefetchRoute('/')}
           aria-label="My Life in Data — home"
           className="flex items-center gap-2 rounded-sm font-mono text-xs uppercase tracking-widest text-signal-white transition-colors hover:text-signal-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal-white"
         >
@@ -118,6 +121,8 @@ function NavChip({ item, stacked = false }: { item: NavItem; stacked?: boolean }
     <NavLink
       to={item.to}
       end
+      onMouseEnter={() => prefetchRoute(item.to)}
+      onFocus={() => prefetchRoute(item.to)}
       className={({ isActive }) =>
         cn(
           'group relative rounded-sm px-3 py-1.5 font-mono text-[11px] uppercase tracking-widest transition-colors',
@@ -159,6 +164,8 @@ function UtilLink({ item, stacked = false }: { item: NavItem; stacked?: boolean 
     <NavLink
       to={item.to}
       end
+      onMouseEnter={() => prefetchRoute(item.to)}
+      onFocus={() => prefetchRoute(item.to)}
       className={({ isActive }) =>
         cn(
           'rounded-sm px-2 py-1 font-mono text-[11px] uppercase tracking-widest transition-colors',

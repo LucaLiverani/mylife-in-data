@@ -38,7 +38,7 @@ export async function onRequest(context: { env: Env; request: Request }): Promis
   const { data, isFromCache, error } = await queryWithFallback<any>(
     async () => {
       const query = `SELECT * FROM gold.gold_spotify_current_track LIMIT 1`;
-      const results = await queryClickHouse<ClickHouseTrackRow>(env, query);
+      const results = await queryClickHouse<ClickHouseTrackRow>(env, query, { cacheTtlSeconds: 0 });
       const row = results[0] || null;
 
       if (!row) {

@@ -31,31 +31,34 @@ interface RecentTrack {
 }
 
 export default function SpotifyPage() {
-  const [data, setData] = useState<SpotifyFullData | null>(null);
-  const [recentTracks, setRecentTracks] = useState<RecentTrack[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [data, setData] = useState<SpotifyFullData | null>(() => spotifyAPI.peekData<SpotifyFullData>());
+  const [recentTracks, setRecentTracks] = useState<RecentTrack[]>(() => spotifyAPI.peekRecent<RecentTrack[]>() ?? []);
+  const [loading, setLoading] = useState(() => !spotifyAPI.peekData());
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    let active = true;
     const fetchData = async () => {
       try {
-        setLoading(true);
+        if (!spotifyAPI.peekData()) setLoading(true);
         const [fullData, recent] = await Promise.all([
           spotifyAPI.getData() as Promise<SpotifyFullData>,
           spotifyAPI.getRecent() as Promise<RecentTrack[]>,
         ]);
+        if (!active) return;
         setData(fullData);
         setRecentTracks(recent);
         setError(null);
       } catch (err) {
         console.error('Failed to fetch Spotify data:', err);
-        setError('Failed to load Spotify data');
+        if (active) setError('Failed to load Spotify data');
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     };
 
     fetchData();
+    return () => { active = false; };
   }, []);
 
   if (loading) {

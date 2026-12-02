@@ -48,8 +48,11 @@ interface TravelData {
 }
 
 export default function MapsPage() {
-  const [travelData, setTravelData] = useState<TravelData | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [travelData, setTravelData] = useState<TravelData | null>(() => {
+    const cached = travelAPI.peekData<TravelData>();
+    return cached && parseInt(String(cached.stats?.totalActivities)) !== 0 ? cached : null;
+  });
+  const [loading, setLoading] = useState(() => !travelAPI.peekData());
   const [error, setError] = useState<string | null>(null);
 
   // Owner mode — a token (stored client-side) unlocks confirm/reject/edit.
@@ -112,10 +115,12 @@ export default function MapsPage() {
   };
 
   useEffect(() => {
+    let active = true;
     const fetchData = async () => {
       try {
-        setLoading(true);
+        if (!travelAPI.peekData()) setLoading(true);
         const result = await travelAPI.getData() as TravelData;
+        if (!active) return;
         // Check if the data is essentially empty
         if (parseInt(String(result.stats.totalActivities)) === 0) {
           setError('No Google Maps activity data available.');
@@ -125,13 +130,14 @@ export default function MapsPage() {
         }
       } catch (err) {
         console.error('Failed to fetch travel data:', err);
-        setError('Failed to load travel data from the API.');
+        if (active) setError('Failed to load travel data from the API.');
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     };
 
     fetchData();
+    return () => { active = false; };
   }, []);
 
   if (loading) {
