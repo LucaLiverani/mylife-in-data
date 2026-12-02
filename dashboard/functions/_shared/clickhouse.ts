@@ -35,6 +35,7 @@ export async function queryClickHouse<T = any>(
     url.searchParams.set('use_query_cache', '1');
     url.searchParams.set('query_cache_ttl', String(cacheTtl));
     url.searchParams.set('query_cache_nondeterministic_function_handling', 'save');
+    url.searchParams.set('query_cache_system_table_handling', 'ignore');
     url.searchParams.set('query_cache_share_between_users', '1');
   }
 
