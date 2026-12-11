@@ -76,6 +76,9 @@ POLL_INTERVAL_SECONDS = 5
 # Require two consecutive empty polls (~10s) before synthesizing an idle stop,
 # so a single transient 204 between tracks never flickers to paused.
 IDLE_POLLS_BEFORE_STOP = 2
+# Recreate the KafkaProducer after this many consecutive publish failures so a
+# wedged client transport/sender thread self-heals instead of failing forever.
+PRODUCER_RESET_AFTER_FAILURES = 3
 METRICS_PORT = int(os.environ.get("PRODUCER_METRICS_PORT", "9110"))
 
 # Heartbeat for the monitoring stack (this container is not a Dagster run, so
@@ -265,19 +268,35 @@ def main() -> int:
     log.info("Producer started — polling %s every %ss → topic %s", "currently-playing", POLL_INTERVAL_SECONDS, TOPIC)
     prev: dict[str, Any] | None = None
     empty_polls = 0
+    consecutive_publish_failures = 0
+
+    def _reset_producer() -> None:
+        nonlocal producer
+        if producer is not None:
+            try:
+                producer.close(timeout=5)
+            except Exception:
+                log.warning("Error closing stale KafkaProducer during reset", exc_info=True)
+            producer = None
 
     def _publish(candidate: dict[str, Any]) -> bool:
+        nonlocal producer, consecutive_publish_failures
         wire, errors = serialize_event(validator, candidate)
         try:
+            if producer is None:
+                producer = get_producer()
             if errors:
                 log.error(
                     "Contract violation — routing to %s (track_id=%s): %s",
                     DLQ_TOPIC, candidate.get("track_id"), "; ".join(errors),
                 )
-                producer.send(DLQ_TOPIC, value=dlq_envelope(wire, errors))
+                future = producer.send(DLQ_TOPIC, value=dlq_envelope(wire, errors))
             else:
-                producer.send(TOPIC, value=candidate, key=candidate.get("track_id") or None)
-            producer.flush(timeout=5)
+                future = producer.send(TOPIC, value=candidate, key=candidate.get("track_id") or None)
+            # Await the record future rather than flush(): flush() returns normally
+            # even when a batch fails/expires, whereas future.get() raises the error.
+            future.get(timeout=5)
+            consecutive_publish_failures = 0
             EVENTS_PUBLISHED.labels(outcome="dlq" if errors else "ok").inc()
             if not errors:
                 log.info(
@@ -289,7 +308,15 @@ def main() -> int:
             return True
         except Exception:
             PUBLISH_FAILURES.inc()
+            consecutive_publish_failures += 1
             log.exception("Kafka publish failed")
+            if consecutive_publish_failures >= PRODUCER_RESET_AFTER_FAILURES:
+                log.warning(
+                    "%d consecutive Kafka publish failures — resetting KafkaProducer",
+                    consecutive_publish_failures,
+                )
+                _reset_producer()
+                consecutive_publish_failures = 0
             return False
 
     while _running:
@@ -341,11 +368,12 @@ def main() -> int:
         time.sleep(POLL_INTERVAL_SECONDS)
 
     log.info("Flushing producer and exiting…")
-    try:
-        producer.flush(timeout=5)
-        producer.close(timeout=5)
-    except Exception:
-        log.exception("Error during producer shutdown")
+    if producer is not None:
+        try:
+            producer.flush(timeout=5)
+            producer.close(timeout=5)
+        except Exception:
+            log.exception("Error during producer shutdown")
     return 0
 
 

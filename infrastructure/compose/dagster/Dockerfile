@@ -16,7 +16,7 @@ RUN pip install --no-cache-dir \
       dbt-core \
       dbt-clickhouse \
       clickhouse-connect \
-      kafka-python \
+      "kafka-python>=3.0.13" \
       jsonschema \
       spotipy \
       google-auth google-auth-oauthlib google-api-python-client \
