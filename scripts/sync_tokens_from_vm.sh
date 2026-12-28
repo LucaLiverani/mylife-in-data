@@ -81,7 +81,12 @@ echo "  got $ROW_COUNT row(s)."
 
 if [ "$DRY_RUN" -eq 1 ]; then
     echo "--- DRY RUN: rows that would be inserted into laptop auth.google_tokens ---"
-    printf '%s\n' "$TOKENS_JSON"
+    # Never print the tokens: this output ends up in terminals and agent transcripts.
+    printf '%s\n' "$TOKENS_JSON" | python3 -c '
+import json, sys
+for line in filter(str.strip, sys.stdin):
+    row = json.loads(line)
+    print({k: "<redacted>" if k.endswith("_token") else v for k, v in row.items()})'
     exit 0
 fi
 

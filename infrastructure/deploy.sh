@@ -36,6 +36,14 @@ STATE_FILE="$REPO_ROOT/.last_deploy_rev"
 DEPLOY_BRANCH="${DEPLOY_BRANCH:-main}"
 cd "$REPO_ROOT"
 
+# ── One deploy at a time ──────────────────────────────────────────────────
+# Held until this script exits; the self re-exec below takes it again.
+exec 9>"$REPO_ROOT/.git/deploy.lock"
+if ! flock -n 9; then
+    echo "✗ Another deploy is running on this machine. Wait for it, then re-run."
+    exit 1
+fi
+
 # ── Dirty-worktree guard ──────────────────────────────────────────────────
 # Gitignored runtime state (tokens/, transformations/target/, profiles.yml,
 # .last_deploy_rev) never shows up here; anything that does is a real stray
@@ -143,6 +151,8 @@ if ! docker image inspect mylife-dagster:latest >/dev/null 2>&1; then
 fi
 if [ "$DAGSTER_FORCE_BUILD" = "1" ]; then
     echo "→ Building Dagster image (dependency surface changed)..."
+    # Keep the running image reachable: validation below can still reject the new one.
+    docker tag mylife-dagster:latest mylife-dagster:previous 2>/dev/null || true
     (cd "$COMPOSE_DIR/dagster" && docker compose build dagster-webserver)
 fi
 
@@ -175,6 +185,10 @@ then
     echo "  (The repo is bind-mounted into the running containers; leaving the"
     echo "   broken commit on disk would load it on any container restart.)"
     git reset --hard "$BEFORE"
+    if [ "$DAGSTER_FORCE_BUILD" = "1" ] && docker image inspect mylife-dagster:previous >/dev/null 2>&1; then
+        echo "  Restoring the previous Dagster image as latest."
+        docker tag mylife-dagster:previous mylife-dagster:latest
+    fi
     exit 1
 fi
 echo "✓ Validation passed."
