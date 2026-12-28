@@ -15,7 +15,7 @@ VM_REPO_PATH ?= $(shell grep -E '^VM_REPO_PATH=' $(ENV_FILE) 2>/dev/null | head 
 VM_REPO_PATH := $(if $(VM_REPO_PATH),$(VM_REPO_PATH),~/mylife-in-data)
 GH_REPO      ?= $(shell git remote get-url origin | sed -E 's#.*github.com[:/]##; s#\.git$$##')
 
-.PHONY: help deploy-vm ci-gate deploy-dashboard dbt-dev dev-clean dev-hydrate pull-tokens env-check env-sync vm-status vm-logs-dagster
+.PHONY: help deploy-vm ci-gate deploy-dashboard dbt-dev dev-clean dev-hydrate pull-tokens env-check env-sync vm-status vm-logs-dagster vm-power-status vm-power-check vm-power-cycle vm-power-start
 
 help:
 	@echo "mylife-in-data — workflow targets"
@@ -33,6 +33,10 @@ help:
 	@echo "  make env-sync         Pull any shared secret the VM has but the laptop lacks."
 	@echo "  make vm-status        Show docker ps on the VM."
 	@echo "  make vm-logs-dagster  Tail dagster-webserver logs on the VM."
+	@echo "  make vm-power-status  VM power state + pending hypervisor update (netcup API)."
+	@echo "  make vm-power-check   Dry run of a power cycle: every check, touches nothing."
+	@echo "  make vm-power-cycle   Clean power-off, power-on, wait until everything works."
+	@echo "  make vm-power-start   Power the VM on (works when SSH is gone)."
 	@echo
 	@echo "VM endpoint comes from $(ENV_FILE) (VM_SSH = ssh alias or user@host,"
 	@echo "VM_REPO_PATH = path on VM). Override on the CLI: make deploy-vm VM_SSH=other"
@@ -107,7 +111,7 @@ pull-tokens:
 
 # Verify the laptop and VM infrastructure/.env hold identical SHARED secrets
 # (the documented laptop↔VM split flags are intentionally excluded — see the
-# script header and CLAUDE.md). Read-only on the VM; exits 1 on drift.
+# script header and AGENTS.md). Read-only on the VM; exits 1 on drift.
 env-check:
 	./scripts/check_env_parity.sh
 
@@ -115,6 +119,13 @@ env-check:
 # into the local infrastructure/.env (VM is the source of truth).
 env-sync:
 	./scripts/check_env_parity.sh --fix
+
+# Full power control through netcup's API (netcup-power CLI, settings in
+# netcup.json). A guest `reboot` is not equivalent: it keeps the old hypervisor.
+vm-power-status vm-power-check vm-power-cycle vm-power-start:
+	@if [ -z "$(VM_SSH)" ]; then echo "ERROR: VM_SSH must be set in $(ENV_FILE)."; exit 1; fi
+	@command -v netcup-power >/dev/null || { echo "ERROR: netcup-power is not installed (private netcup-setup repo, install.sh)."; exit 1; }
+	netcup-power --ssh $(VM_SSH) $(if $(filter vm-power-check,$@),cycle --dry-run,$(@:vm-power-%=%))
 
 vm-status:
 	@if [ -z "$(VM_SSH)" ]; then \

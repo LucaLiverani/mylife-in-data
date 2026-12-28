@@ -24,7 +24,7 @@ check below, report "OK" or the specific issues with file:line evidence.
 4. **Mock parity.** Each `dashboard/public/mocks/*.json` should match the columns the
    corresponding gold model/endpoint returns. Flag obvious shape mismatches.
 
-5. **Architecture invariants** (see CLAUDE.md). Confirm nothing describes Redpanda as a
+5. **Architecture invariants** (see AGENTS.md). Confirm nothing describes Redpanda as a
    general ingestion layer (it streams only `spotify.player.current`), and that no Timeline
    path has reappeared (`bronze.maps_visits/path/search/directions`, `import_maps_timeline_export`,
    `probe_maps_data_portability`).

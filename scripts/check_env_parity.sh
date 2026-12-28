@@ -12,7 +12,7 @@
 # (PLATFORM_ENV, ALERTING_ENABLED, MYLIFE_TOKEN_WRITER, DAGSTER_SCHEDULES_ENABLED)
 # plus deploy-target / per-instance keys (VM_SSH, VM_REPO_PATH,
 # CLICKHOUSE_DBT_DEV_PASSWORD). Forcing those identical would, e.g., make the
-# laptop a second OAuth-token writer — see .env.example and CLAUDE.md.
+# laptop a second OAuth-token writer — see .env.example and AGENTS.md.
 #
 # The VM is the source of truth: --fix pulls VM values into the LOCAL file only.
 # This script is READ-ONLY on the VM (it never writes there) and NEVER prints a

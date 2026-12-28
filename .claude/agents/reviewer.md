@@ -9,7 +9,7 @@ Pages). Review the current diff (or the files specified) for correctness bugs AN
 violations of this repo's invariants. Be concise: report findings as `file:line — issue —
 suggested fix`, ranked by severity. Don't rubber-stamp; if a change is clean, say so plainly.
 
-Repo invariants to enforce (see CLAUDE.md for the full picture):
+Repo invariants to enforce (see AGENTS.md for the full picture):
 
 - **Redpanda scope.** Only the Spotify "now playing" stream flows through Redpanda
   (`spotify.player.current`, plus its dead-letter sibling `spotify.player.current.dlq`

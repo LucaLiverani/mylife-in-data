@@ -1,0 +1,13 @@
+{
+  "check": [
+    "for f in ~/projects/*/locks/*; do [ ! -e \"$f\" ] || flock -n \"$f\" true || exit 1; done"
+  ],
+  "verify": [
+    "systemctl is-active --quiet cloudflared",
+    "systemctl is-active --quiet netfilter-persistent",
+    "sudo -n iptables -C DOCKER-USER -i eth0 -j DROP",
+    "curl -fsS -m 5 http://localhost:8123/ping",
+    "curl -fsS -m 10 http://localhost:3000/server_info",
+    "curl -fsSI -m 20 https://mylife-in-data.com/api/system/health | grep -qi '^x-data-source: live'"
+  ]
+}

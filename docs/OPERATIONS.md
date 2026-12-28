@@ -355,6 +355,39 @@ sudo systemctl restart cloudflared
 sudo journalctl -u cloudflared -n 50 --no-pager
 ```
 
+### Power-cycling the VM (netcup maintenance)
+
+Some netcup updates only apply after a full power-off and power-on; a `reboot`
+inside the VM does not count. The `netcup-power` CLI does it through netcup's API,
+so an agent can run it end to end. It lives in the private `netcup-setup` repo,
+together with the `netcup` agent skill; this repo only holds `netcup.json`, the
+checks to run on the VM before and after.
+
+```bash
+make vm-power-status   # state, and whether a hypervisor update is pending
+make vm-power-check    # dry run: every pre-check, touches nothing
+make vm-power-cycle    # clean shutdown, start, wait until everything works
+make vm-power-start    # recovery: VM is off and SSH is gone
+```
+
+The VM also hosts other workloads, and a cycle stops them all. The pre-check
+refuses while a remote test run holds a slot lock; look for anything else yourself.
+Launch a fresh warehouse snapshot first, and wait for its run to reach SUCCESS (the
+command only queues it):
+
+```bash
+ssh <VM> 'docker exec dagster-webserver dagster job launch \
+    -w /opt/dagster/workspace.yaml -j warehouse_r2_archive_job'
+```
+
+If a cycle fails, read its last log line, not `make`'s error number, and follow the
+exit-code table in the `netcup` skill. Running `make vm-power-cycle` again on the same
+machine continues an interrupted cycle; it does not power the VM off a second time.
+
+Containers with `restart: unless-stopped` return on their own. If one is missing, start
+only that one: `docker start <name>` on the VM. The `verify` commands also confirm the tunnel, the
+DOCKER-USER firewall rule and live data on the public dashboard.
+
 ### Healthchecks
 
 | What | How |
