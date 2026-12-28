@@ -33,6 +33,9 @@ services:
     networks:
       - data-platform-network
     restart: unless-stopped
+    # The VM has no swap and hosts other workloads: when memory runs out, the kernel
+    # should pick one of those, not the warehouse.
+    oom_score_adj: -500
     healthcheck:
       # $$ defers var expansion to the container shell — no secrets in this file.
       test: ["CMD-SHELL", "clickhouse-client --user \"$$CLICKHOUSE_USER\" --password \"$$CLICKHOUSE_PASSWORD\" --query 'SELECT 1'"]
@@ -44,7 +47,8 @@ services:
       resources:
         limits:
           cpus: '4'
-          memory: 16G
+          # Observed peak is ~2.6G. ClickHouse sizes itself to 90% of this.
+          memory: 4G
     ulimits:
       nofile:
         soft: 262144
